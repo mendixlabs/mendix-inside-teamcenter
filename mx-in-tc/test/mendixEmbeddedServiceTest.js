@@ -1,11 +1,12 @@
 /* eslint-env jest */
-import { waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { ensureHasValidSession } from '../src/js/mendixEmbeddedAuthentication';
 import { getResolvedMendixConfiguration, MendixEmbeddedError } from '../src/js/mendixEmbeddedUtils';
 import { registerMendixLogout } from '../src/js/mendixEmbeddedLogout';
 import {
     mendixCleanupAll,
     mendixCleanupFunction,
+    mendixEmbeddedRenderFunction,
     mountMendix
 } from '../src/js/mendixEmbeddedService';
 import { render as renderApp } from 'https://apps.example.com/dist/embedded-index.js';
@@ -120,6 +121,24 @@ describe( 'mendixEmbeddedService', () => {
             if ( onUnmountError ) {
                 window.removeEventListener( 'error', onUnmountError );
             }
+        } );
+
+        it.each( [ 'dragenter', 'dragover', 'drop' ] )( 'lets only unhandled %s events reach AW', async type => {
+            const parent = document.createElement( 'div' );
+            render( mendixEmbeddedRenderFunction( {
+                elementRefList: refs( containerRef ), viewModel: { data: {} }
+            } ), { container: parent.appendChild( document.createElement( 'div' ) ) } );
+            const awHandler = jest.fn();
+            parent.addEventListener( type, awHandler );
+            await mount();
+            const appContainer = renderApp.mock.calls[0][0];
+            const dispatch = () => appContainer.dispatchEvent( new Event( type, { bubbles: true, cancelable: true } ) );
+
+            appContainer.addEventListener( type, event => event.preventDefault(), { once: true } );
+            dispatch();
+            expect( awHandler ).not.toHaveBeenCalled();
+            dispatch();
+            expect( awHandler ).toHaveBeenCalledTimes( 1 );
         } );
 
         it( 'deduplicates unchanged configuration and cleans up a mounted app', async() => {
