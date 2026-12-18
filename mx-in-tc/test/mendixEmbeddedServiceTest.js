@@ -57,8 +57,7 @@ describe( 'mendixEmbeddedService', () => {
     it( 'maps session failures after resolving the configuration', async() => {
         getResolvedMendixConfiguration.mockReturnValue( {
             url: 'https://apps.example.com/',
-            parameters: { uid: 'UID-123' },
-            configurationKey: 'configuration-key'
+            parameters: { uid: 'UID-123' }
         } );
         ensureHasValidSession.mockRejectedValue( new MendixEmbeddedError( 'LOGIN_FAILED' ) );
 
@@ -109,7 +108,7 @@ describe( 'mendixEmbeddedService', () => {
             containerRef = { current: document.createElement( 'div' ) };
             reload = jest.fn();
             getResolvedMendixConfiguration.mockReturnValue( {
-                url: 'https://apps.example.com/', parameters: { uid: 'A' }, configurationKey: 'A'
+                url: 'https://apps.example.com/', parameters: { uid: 'A' }
             } );
             ensureHasValidSession.mockResolvedValue();
             renderApp.mockReset();
@@ -211,7 +210,7 @@ describe( 'mendixEmbeddedService', () => {
             await waitFor( () => expect( renderApp ).toHaveBeenCalledTimes( 1 ) );
             const oldContainer = renderApp.mock.calls[0][0];
             getResolvedMendixConfiguration.mockReturnValue( {
-                url: 'https://apps.example.com/', parameters: { uid: 'B' }, configurationKey: 'B'
+                url: 'https://apps.example.com/', parameters: { uid: 'B' }
             } );
             renderApp.mockImplementationOnce( container => { container.textContent = 'New app'; } );
             await mount();
@@ -242,7 +241,7 @@ describe( 'mendixEmbeddedService', () => {
             const first = mount();
             await waitFor( () => expect( renderApp ).toHaveBeenCalledTimes( 1 ) );
             getResolvedMendixConfiguration.mockReturnValue( {
-                url: 'https://apps.example.com/', parameters: { uid: 'B' }, configurationKey: 'B'
+                url: 'https://apps.example.com/', parameters: { uid: 'B' }
             } );
             const unmount = jest.fn();
             renderApp.mockImplementationOnce( container => {

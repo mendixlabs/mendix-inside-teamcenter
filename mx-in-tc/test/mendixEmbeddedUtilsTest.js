@@ -20,16 +20,7 @@ describe( 'mendixEmbeddedUtils', () => {
                     count: 5,
                     enabled: true,
                     label: 'plain'
-                },
-                configurationKey: JSON.stringify( {
-                    url: 'https://apps.example.com/my-app/',
-                    parameters: {
-                        uid: 'UID-123',
-                        count: 5,
-                        enabled: true,
-                        label: 'plain'
-                    }
-                } )
+                }
             } );
         } );
 

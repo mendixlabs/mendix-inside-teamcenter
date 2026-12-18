@@ -38,9 +38,10 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
     let signal;
 
     try {
-        const { url, parameters, configurationKey } = getResolvedMendixConfiguration( config, context );
+        const { url, parameters } = getResolvedMendixConfiguration( config, context );
+        const loadKey = JSON.stringify( { url, parameters } );
 
-        if ( loadByContainerRef.get( containerRef )?.configurationKey === configurationKey ) {
+        if ( loadByContainerRef.get( containerRef )?.loadKey === loadKey ) {
             return;
         }
 
@@ -49,7 +50,7 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
         const controller = new AbortController();
         signal = controller.signal;
 
-        loadByContainerRef.set( containerRef, { configurationKey, controller } );
+        loadByContainerRef.set( containerRef, { loadKey, controller } );
 
         await ensureHasValidSession( url, tcServerVersion, signal );
         registerMendixLogout( url );
