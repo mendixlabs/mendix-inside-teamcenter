@@ -41,7 +41,16 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
         const { url, parameters } = getResolvedMendixConfiguration( config, context );
         const loadKey = JSON.stringify( { url, parameters } );
 
-        if ( loadByContainerRef.get( containerRef )?.loadKey === loadKey ) {
+        const current = loadByContainerRef.get( containerRef );
+        const pending = { url, tcServerVersion, parameters };
+        // Authentication and module loading don't depend on the selection. Render only the latest one.
+        if ( current?.pending?.url === url && current.pending.tcServerVersion === tcServerVersion ) {
+            current.pending = pending;
+            current.loadKey = loadKey;
+            return;
+        }
+
+        if ( current?.loadKey === loadKey && !current.pending ) {
             return;
         }
 
@@ -50,7 +59,8 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
         const controller = new AbortController();
         signal = controller.signal;
 
-        loadByContainerRef.set( containerRef, { loadKey, controller } );
+        const load = { loadKey, controller, pending };
+        loadByContainerRef.set( containerRef, load );
 
         await ensureHasValidSession( url, tcServerVersion, signal );
         registerMendixLogout( url );
@@ -69,7 +79,9 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
             throw new MendixEmbeddedError( 'CONTAINER_NOT_FOUND' );
         }
 
-        await renderMendixApp( app, containerRef.current, url, parameters, signal, () => {
+        const latest = load.pending;
+        load.pending = undefined;
+        await renderMendixApp( app, containerRef.current, url, latest.parameters, signal, () => {
             mendixCleanupFunction( elementRefList );
             reloadAction( { elementRefList } );
         } );

@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import { render, waitFor } from '@testing-library/react';
 import { ensureHasValidSession } from '../src/js/mendixEmbeddedAuthentication';
 import { getResolvedMendixConfiguration, MendixEmbeddedError } from '../src/js/mendixEmbeddedUtils';
@@ -178,6 +177,47 @@ describe( 'mendixEmbeddedService', () => {
             finishSession();
             await pending;
             expect( signal?.aborted ).toBe( true );
+            expect( renderApp ).not.toHaveBeenCalled();
+        } );
+
+        it( 'uses the latest selection while the same app is loading', async() => {
+            let finishSession;
+            ensureHasValidSession.mockImplementationOnce( () => new Promise( resolve => { finishSession = resolve; } ) );
+            const first = mount();
+            await waitFor( () => expect( finishSession ).toBeDefined() );
+            const signal = ensureHasValidSession.mock.calls[0][2];
+            const updates = [ 'B', 'C' ].map( uid => {
+                getResolvedMendixConfiguration.mockReturnValue( {
+                    url: 'https://apps.example.com/', parameters: { uid }
+                } );
+                return mount();
+            } );
+            expect( signal.aborted ).toBe( false );
+            expect( ensureHasValidSession ).toHaveBeenCalledTimes( 1 );
+            expect( renderApp ).not.toHaveBeenCalled();
+
+            finishSession();
+            await Promise.all( [ first, ...updates ] );
+            await mount();
+            expect( renderApp ).toHaveBeenCalledTimes( 1 );
+            expect( renderApp.mock.calls[0][1].parameters ).toEqual( { uid: 'C' } );
+        } );
+
+        it.each( [
+            [ 'https://apps.example.com/other/', undefined ],
+            [ 'https://apps.example.com/', 'P2512.2025082800' ]
+        ] )( 'starts fresh when the app or sign-in flow changes to %s %s', async( url, version ) => {
+            let finishSession;
+            ensureHasValidSession.mockImplementationOnce( () => new Promise( resolve => { finishSession = resolve; } ) );
+            const first = mount();
+            const signal = ensureHasValidSession.mock.calls[0][2];
+            getResolvedMendixConfiguration.mockReturnValue( { url, parameters: { uid: 'A' } } );
+            ensureHasValidSession.mockRejectedValueOnce( new MendixEmbeddedError( 'LOGIN_FAILED' ) );
+            const result = await mountMendix( refs( containerRef ), null, {}, reload, version );
+            expect( signal.aborted ).toBe( true );
+            expect( result ).toEqual( { errorCode: 'LOGIN_FAILED' } );
+            finishSession();
+            await first;
             expect( renderApp ).not.toHaveBeenCalled();
         } );
 
