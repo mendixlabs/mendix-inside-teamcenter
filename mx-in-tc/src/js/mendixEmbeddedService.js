@@ -12,11 +12,19 @@ const RELOAD_EVENT = 'embedded-app-reload';
 // A Map instead of a WeakMap so that every mounted application can be cleaned up on logout.
 const loadByContainerRef = new Map();
 
+// Keep AW's document handlers from resetting dropEffect when Mendix accepts a drop.
+const stopHandledDrag = event => {
+    if ( event.defaultPrevented ) {
+        event.stopPropagation();
+    }
+};
+
 export const mendixEmbeddedRenderFunction = ( { elementRefList, viewModel, actions } ) => {
     const { errorCode } = viewModel.data;
 
     return <>
-        <div ref={elementRefList.get( 'mendixContainer' )} className='aw-base-scrollPanel'></div>
+        <div ref={elementRefList.get( 'mendixContainer' )} className='aw-base-scrollPanel'
+            onDragEnter={stopHandledDrag} onDragOver={stopHandledDrag} onDrop={stopHandledDrag} />
 
         {errorCode === 'POPUP_BLOCKED' && <PopupBlockedErrorPanel retry={() => actions.loadMendix( { elementRefList } )} />}
 
