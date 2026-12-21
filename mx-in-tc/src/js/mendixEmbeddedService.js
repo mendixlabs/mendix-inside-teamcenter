@@ -62,6 +62,8 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
         const load = { loadKey, controller, pending };
         loadByContainerRef.set( containerRef, load );
 
+        const appPromise = importEmbeddedApp( url );
+
         await ensureHasValidSession( url, tcServerVersion, signal );
         registerMendixLogout( url );
 
@@ -69,8 +71,7 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
             return;
         }
 
-        const embeddedAppUrl = new URL( 'dist/embedded-index.js', url ).toString();
-        const app = await import( /* webpackIgnore: true */ embeddedAppUrl );
+        const app = await appPromise;
         if ( signal.aborted ) {
             return;
         }
@@ -100,6 +101,13 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
             errorCode: error instanceof MendixEmbeddedError ? error.errorCode : 'UNEXPECTED_ERROR'
         };
     }
+};
+
+const importEmbeddedApp = ( url ) => {
+    const appPromise = import( /* webpackIgnore: true */ new URL( 'dist/embedded-index.js', url ).toString() );
+    // Suppress unhandled rejection if sign-in fails or aborts before appPromise is awaited.
+    appPromise.catch( () => undefined );
+    return appPromise;
 };
 
 const renderMendixApp = async( app, container, url, parameters, signal, onReload ) => {
