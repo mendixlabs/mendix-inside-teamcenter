@@ -1,7 +1,9 @@
-/* eslint-env jest, node */
+/* global global */
 import './setupAbortSignal';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithCtx } from '@swf/core/test/testUtils';
+import { createStore } from 'redux';
+import { _dispatchCtx } from 'js/reactAppCtx';
 import localizationService from 'js/awDuiLocalizationService';
 import soaService from 'soa/kernel/soaService';
 import MendixEmbedded from 'viewmodel/MendixEmbeddedViewModel';
@@ -123,6 +125,25 @@ describe( 'mendixEmbedded integration', () => {
                 } )
             )
         );
+    } );
+
+    it( 'renders only the latest selection when the context changes during sign-in', async() => {
+        let finishSession;
+        ensureHasValidSession.mockImplementationOnce( () => new Promise( resolve => { finishSession = resolve; } ) );
+        renderApp.mockReturnValue( jest.fn() );
+        const store = createStore( _dispatchCtx, { selected: { uid: 'A' } } );
+        const view = renderWithCtx( <MendixEmbedded config='https://apps.example.com/?uid={selected.uid}' />, { store } );
+        await waitFor( () => expect( finishSession ).toBeDefined() );
+
+        const select = value => act( async() => { store.dispatch( { type: 'update', path: 'selected.uid', value } ); } );
+        await select( 'B' );
+        await select( 'C' );
+        expect( renderApp ).not.toHaveBeenCalled();
+        await act( async() => finishSession() );
+        await waitFor( () => expect( renderApp ).toHaveBeenCalledTimes( 1 ) );
+        expect( renderApp.mock.calls[0][1].parameters ).toEqual( { uid: 'C' } );
+        expect( ensureHasValidSession ).toHaveBeenCalledTimes( 1 );
+        await act( async() => view.unmount() );
     } );
 
     it( 'falls back to the generic localized message for errors without a code', async() => {

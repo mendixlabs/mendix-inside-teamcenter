@@ -38,9 +38,19 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
     let signal;
 
     try {
-        const { url, parameters, configurationKey } = getResolvedMendixConfiguration( config, context );
+        const { url, parameters } = getResolvedMendixConfiguration( config, context );
+        const loadKey = JSON.stringify( { url, parameters } );
 
-        if ( loadByContainerRef.get( containerRef )?.configurationKey === configurationKey ) {
+        const current = loadByContainerRef.get( containerRef );
+        const pending = { url, tcServerVersion, parameters };
+        // Authentication and module loading don't depend on the selection. Render only the latest one.
+        if ( current?.pending?.url === url && current.pending.tcServerVersion === tcServerVersion ) {
+            current.pending = pending;
+            current.loadKey = loadKey;
+            return;
+        }
+
+        if ( current?.loadKey === loadKey && !current.pending ) {
             return;
         }
 
@@ -49,7 +59,10 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
         const controller = new AbortController();
         signal = controller.signal;
 
-        loadByContainerRef.set( containerRef, { configurationKey, controller } );
+        const load = { loadKey, controller, pending };
+        loadByContainerRef.set( containerRef, load );
+
+        const appPromise = importEmbeddedApp( url );
 
         await ensureHasValidSession( url, tcServerVersion, signal );
         registerMendixLogout( url );
@@ -58,8 +71,7 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
             return;
         }
 
-        const embeddedAppUrl = new URL( 'dist/embedded-index.js', url ).toString();
-        const app = await import( /* webpackIgnore: true */ embeddedAppUrl );
+        const app = await appPromise;
         if ( signal.aborted ) {
             return;
         }
@@ -68,7 +80,9 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
             throw new MendixEmbeddedError( 'CONTAINER_NOT_FOUND' );
         }
 
-        await renderMendixApp( app, containerRef.current, url, parameters, signal, () => {
+        const latest = load.pending;
+        load.pending = undefined;
+        await renderMendixApp( app, containerRef.current, url, latest.parameters, signal, () => {
             mendixCleanupFunction( elementRefList );
             reloadAction( { elementRefList } );
         } );
@@ -87,6 +101,13 @@ export const mountMendix = async( elementRefList, config, context, reloadAction,
             errorCode: error instanceof MendixEmbeddedError ? error.errorCode : 'UNEXPECTED_ERROR'
         };
     }
+};
+
+const importEmbeddedApp = ( url ) => {
+    const appPromise = import( /* webpackIgnore: true */ new URL( 'dist/embedded-index.js', url ).toString() );
+    // Suppress unhandled rejection if sign-in fails or aborts before appPromise is awaited.
+    appPromise.catch( () => undefined );
+    return appPromise;
 };
 
 const renderMendixApp = async( app, container, url, parameters, signal, onReload ) => {

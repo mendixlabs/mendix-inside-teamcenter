@@ -55,11 +55,7 @@ export const getResolvedMendixConfiguration = ( config, context ) => {
         throw new MendixEmbeddedError( 'INVALID_PARAMETER' );
     }
 
-    return {
-        url,
-        parameters,
-        configurationKey: JSON.stringify( { url, parameters } )
-    };
+    return { url, parameters };
 };
 
 export const getMendixContextPaths = ( config ) => {
